@@ -1,0 +1,100 @@
+{
+  const $ = id => document.getElementById(id), { heroes, souvenirs, blocked, disabled } = DATA;
+  const TILE = 96, COLS = 16, KEY = 'midway-collected';
+  const hero = Object.fromEntries(heroes.map(h => [h.id, h])), item = Object.fromEntries(souvenirs.map(s => [s.id, s]));
+  const ids = souvenirs.map(s => s.id);
+  souvenirs.forEach((s, i) => Object.assign(s, { i, main: [], extra: [] }));
+  heroes.forEach((h, i) => { h.i = i; h.main.forEach(s => item[s].main.push(h.id)); h.extra.forEach(s => item[s].extra.push(h.id)); });
+  const only = s => s.main.length + s.extra.length === 1;
+  const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const names = list => list.map(id => hero[id].name).join(', ').replace(/, ([^,]*)$/, ' and $1');
+
+  let got = new Set();
+  try { got = new Set(JSON.parse(localStorage.getItem(KEY) || '[]').filter(id => item[id])); } catch {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...got])); } catch {} };
+
+  const at = (i, cols, rows) => `--x:${i % cols / (cols - 1) * 100}%;--y:${Math.floor(i / cols) / (rows - 1) * 100}%`;
+  const face = h => `<span class="face" style="${at(h.i, 8, Math.ceil(heroes.length / 8))}"></span>`;
+  const faces = (label, list) => list.length ? `${label}<div>${list.map(id => `<a href="#${id}" title="${esc(hero[id].name)}" aria-label="${esc(hero[id].name)}">${face(hero[id])}</a>`).join('')}</div>` : '';
+
+  const card = (s, showFrom) => `<li class="card"><span class="icon" style="${at(s.i, COLS, Math.ceil(ids.length / COLS))}"></span>
+    <label>${esc(s.name)}<input type="checkbox" id="got-${s.id}" value="${s.id}" aria-label="Collected ${esc(s.name)}"${got.has(s.id) ? ' checked' : ''}></label>
+    <div>${s.text.map(t => `<p>${esc(t)}</p>`).join('')}${s.notWith ? `<p class="note">Never offered while ${esc(hero[s.notWith].name)} is in the party.</p>` : ''}</div>
+    ${!showFrom ? '' : `<div class="from">${only(s) ? `<a class="sole" href="#${s.main[0]}">${face(hero[s.main[0]])}Only ${esc(hero[s.main[0]].name)}</a>` : s.main.length + s.extra.length === heroes.length ? 'Every hero' : faces('Main pool', s.main) + faces('Secondary pool', s.extra)}</div>`}</li>`;
+
+  function render() {
+    const h = hero[location.hash.slice(1)], q = $('find').value.trim().toLowerCase();
+    const shown = s => !($('hide').checked && got.has(s.id)) && (!q || (s.name + ' ' + s.text.join(' ')).toLowerCase().includes(q));
+    const group = (title, text, list, showFrom) => (list = list.filter(shown)).length ? `<section><h2>${esc(title)}</h2><p>${text}</p><ul>${list.map(s => card(s, showFrom)).join('')}</ul></section>` : '';
+    const html = h
+      ? group('Only ' + h.name, 'No other hero can get these.', h.main.map(id => item[id]).filter(only)) +
+        group('Main pool', 'Shared with other heroes.', h.main.map(id => item[id]).filter(s => !only(s)), true) +
+        group('Secondary pool', 'Shared too. Every offer mixes some from the main pool and some from here.', h.extra.map(id => item[id]), true)
+      : group('One hero only', 'You need that exact hero for each of these.', souvenirs.filter(only), true) +
+        group('Shared', 'Any of the heroes shown can get these.', souvenirs.filter(s => !only(s)), true);
+    $('list').innerHTML = (h ? `<div class="who">${face(h)}<h2>${esc(h.name)}</h2></div>` : '') +
+      (html || `<div class="empty"><p>${q ? 'Nothing here matches that search.' : 'You have collected everything here.'}</p><button type="button" id="reset">Show everything</button></div>`);
+    document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#' + (h ? h.id : 'all') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  }
+
+  function progress() {
+    $('have').textContent = got.size;
+    $('fill').style.width = got.size / ids.length * 100 + '%';
+    for (const h of heroes) {
+      const left = h.main.filter(id => only(item[id]) && !got.has(id)).length, a = $('hero-' + h.id);
+      a.classList.toggle('done', !left);
+      a.lastElementChild.textContent = left || '✓';
+      a.title = `${h.name}: ${left ? left + ' left that only this hero can get' : 'all exclusives collected'}`;
+    }
+  }
+
+  const say = (text, kind = '') => { $('status').textContent = text; $('status').className = kind; };
+  const pixels = source => {
+    const c = Object.assign(document.createElement('canvas'), { width: source.width, height: source.height }), g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(source, 0, 0);
+    return g.getImageData(0, 0, c.width, c.height);
+  };
+  let sheet;
+  async function importShot(file) {
+    say('Reading the screenshot…');
+    try {
+      const shot = await createImageBitmap(file);
+      if (!sheet) { const img = new Image(); img.src = 'souvenirs.webp'; await img.decode(); sheet = pixels(img); }
+      const r = readScreenshot(pixels(shot), sheet, ids, TILE, COLS);
+      if (!r || r.found < 20) return say('I could not find the souvenir tooltip in that image. It needs the grid of round icons under “Collect every souvenir”.', 'bad');
+      if (!r.got) return say(`I found ${r.found} icons but the tooltip has ${ids.length}. Take the screenshot again with the whole grid visible. Nothing was changed.`, 'bad');
+      if (r.match < 0.75) return say('The icons are too blurry or recoloured to read safely. Try a sharper screenshot, with HDR off. Nothing was changed.', 'bad');
+      got = new Set(r.got);
+      save(); progress(); render();
+      say(`Read ${r.got.length} collected and ${ids.length - r.got.length} missing. If the game's own counter differs, fix the odd one with its checkbox.`, 'good');
+    } catch { say('That file could not be opened as an image.', 'bad'); }
+  }
+
+  $('all').textContent = ids.length;
+  $('lead').textContent = `Every souvenir in Midway of Madness and who can get it. ${souvenirs.filter(only).length} of the ${ids.length} belong to a single hero, so the achievement takes a run on all ${heroes.length}.`;
+  $('heroes').innerHTML = heroes.map(h => `<a id="hero-${h.id}" href="#${h.id}" aria-label="${esc(h.name)}">${face(h)}<b></b></a>`).join('');
+  const block = {};
+  blocked.forEach(([h, s]) => (block[s] ??= []).push(h));
+  $('rules').innerHTML = [
+    'One Door Prize option is always a souvenir only your hero can get.',
+    `${souvenirs.filter(s => s.noDoorPrize).map(s => esc(s.name)).join(' and ')} never appear as a Door Prize.`,
+    'The achievement counts a souvenir only if you beat the first boss in that run.',
+    'Some souvenirs copy a playable hero and are never offered to anyone while that hero is in the party: ' + souvenirs.filter(s => s.notWith).map(s => `${esc(s.name)} (${esc(hero[s.notWith].name)})`).join(', ') + '.',
+    ...Object.entries(block).map(([s, list]) => `${esc(item[s].name)} is listed for ${esc(names(list))} in the files, but the game skips it because of their attack type. They are left out here.`),
+    `${disabled.map(esc).join(' and ')} exist in the files but are switched off, and the achievement does not need them.`,
+  ].map(t => `<li>${t}</li>`).join('');
+  $('source').textContent = `Taken from the game files of ${new Date(DATA.date + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} (client ${DATA.build}). Numbers are base values, before augments. Your progress is kept in this browser. Fan-made, not affiliated with Valve; Dota 2 names, text and art belong to Valve.`;
+
+  $('list').addEventListener('change', e => { e.target.checked ? got.add(e.target.value) : got.delete(e.target.value); save(); progress(); });
+  $('list').addEventListener('click', e => { if (e.target.id === 'reset') { $('find').value = ''; $('hide').checked = false; render(); } });
+  $('find').addEventListener('input', render);
+  $('hide').addEventListener('change', render);
+  addEventListener('hashchange', () => { render(); const top = $('list').closest('main').offsetTop; if (scrollY > top) scrollTo(0, top); });
+  $('file').addEventListener('change', e => { if (e.target.files[0]) importShot(e.target.files[0]); e.target.value = ''; });
+  const image = data => [...data.files].find(f => f.type.startsWith('image/'));
+  addEventListener('paste', e => { const f = image(e.clipboardData); if (f) { e.preventDefault(); importShot(f); } });
+  addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); });
+  addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
+  addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); const f = image(e.dataTransfer); f ? importShot(f) : say('Drop an image file.', 'bad'); });
+  progress(); render();
+}
