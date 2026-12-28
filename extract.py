@@ -1,6 +1,6 @@
 """Rebuild data.js, souvenirs.webp and heroes.webp from an installed copy of Dota 2.
 
-    python extract.py "F:/Games/SteamLibrary/steamapps/common/dota 2 beta"
+    python extract.py "C:/Program Files (x86)/Steam/steamapps/common/dota 2 beta"
 
 Needs Pillow. The mode is called "dark_carnival" in the files and souvenirs are "relics".
 """
