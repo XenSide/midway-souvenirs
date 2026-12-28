@@ -13,6 +13,9 @@
   try { got = new Set(JSON.parse(localStorage.getItem(KEY) || '[]').filter(id => item[id])); } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...got])); } catch {} };
 
+  const left = h => h.main.filter(id => only(item[id]) && !got.has(id)).length;
+  const mostLeft = () => [...heroes].sort((a, b) => left(b) - left(a)); // ties stay alphabetical
+
   const at = (i, cols, rows) => `--x:${i % cols / (cols - 1) * 100}%;--y:${Math.floor(i / cols) / (rows - 1) * 100}%`;
   const face = h => `<span class="face" style="${at(h.i, 8, Math.ceil(heroes.length / 8))}"></span>`;
   const faces = (label, list) => list.length ? `${label}<div>${list.map(id => `<a href="#${id}" title="${esc(hero[id].name)}" aria-label="${esc(hero[id].name)}">${face(hero[id])}</a>`).join('')}</div>` : '';
@@ -30,7 +33,7 @@
       ? group('Only ' + h.name, 'No other hero can get these.', h.main.map(id => item[id]).filter(only)) +
         group('Main pool', 'Shared with other heroes.', h.main.map(id => item[id]).filter(s => !only(s)), true) +
         group('Secondary pool', 'Shared too. Every offer mixes some from the main pool and some from here.', h.extra.map(id => item[id]), true)
-      : group('One hero only', 'You need that exact hero for each of these.', souvenirs.filter(only), true) +
+      : group('One hero only', 'You need that exact hero for each of these.', mostLeft().flatMap(h => h.main.map(id => item[id]).filter(only)), true) +
         group('Shared', 'Any of the heroes shown can get these.', souvenirs.filter(s => !only(s)), true);
     $('list').innerHTML = (h ? `<div class="who">${face(h)}<h2>${esc(h.name)}</h2></div>` : '') +
       (html || `<div class="empty"><p>${q ? 'Nothing here matches that search.' : 'You have collected everything here.'}</p><button type="button" id="reset">Show everything</button></div>`);
@@ -40,11 +43,12 @@
   function progress() {
     $('have').textContent = got.size;
     $('fill').style.width = got.size / ids.length * 100 + '%';
-    for (const h of heroes) {
-      const left = h.main.filter(id => only(item[id]) && !got.has(id)).length, a = $('hero-' + h.id);
-      a.classList.toggle('done', !left);
-      a.lastElementChild.textContent = left || '✓';
-      a.title = `${h.name}: ${left ? left + ' left that only this hero can get' : 'all exclusives collected'}`;
+    for (const h of mostLeft()) {
+      const n = left(h), a = $('hero-' + h.id);
+      $('heroes').append(a);
+      a.classList.toggle('done', !n);
+      a.lastElementChild.textContent = n || '✓';
+      a.title = `${h.name}: ${n ? n + ' left that only this hero can get' : 'all exclusives collected'}`;
     }
   }
 
