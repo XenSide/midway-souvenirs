@@ -29,20 +29,23 @@
     const h = hero[location.hash.slice(1)], q = $('find').value.trim().toLowerCase();
     const shown = s => !($('hide').checked && got.has(s.id)) && (!q || (s.name + ' ' + s.text.join(' ')).toLowerCase().includes(q));
     const group = (title, text, list, showFrom) => (list = list.filter(shown)).length ? `<section><h2>${esc(title)}</h2><p>${text}</p><ul>${list.map(s => card(s, showFrom)).join('')}</ul></section>` : '';
+    const shared = location.hash === '#shared';
     const html = h
       ? group('Only ' + h.name, 'No other hero can get these.', h.main.map(id => item[id]).filter(only)) +
         group('Main pool', 'Shared with other heroes.', h.main.map(id => item[id]).filter(s => !only(s)), true) +
         group('Secondary pool', 'Shared too. Every offer mixes some from the main pool and some from here.', h.extra.map(id => item[id]), true)
-      : group('One hero only', 'You need that exact hero for each of these.', mostLeft().flatMap(h => h.main.map(id => item[id]).filter(only)), true) +
+      : (shared ? '' : group('One hero only', 'You need that exact hero for each of these.', mostLeft().flatMap(h => h.main.map(id => item[id]).filter(only)), true)) +
         group('Shared', 'Any of the heroes shown can get these.', souvenirs.filter(s => !only(s)), true);
     $('list').innerHTML = (h ? `<div class="who">${face(h)}<h2>${esc(h.name)}</h2></div>` : '') +
       (html || `<div class="empty"><p>${q ? 'Nothing here matches that search.' : 'You have collected everything here.'}</p><button type="button" id="reset">Show everything</button></div>`);
-    document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#' + (h ? h.id : 'all') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#' + (h ? h.id : shared ? 'shared' : 'all') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   }
 
   function progress() {
     $('have').textContent = got.size;
     $('fill').style.width = got.size / ids.length * 100 + '%';
+    const shared = souvenirs.filter(s => !only(s) && !got.has(s.id)).length;
+    $('shared-left').textContent = shared ? shared + ' left' : '✓';
     for (const h of mostLeft()) {
       const n = left(h), a = $('hero-' + h.id);
       $('heroes').append(a);

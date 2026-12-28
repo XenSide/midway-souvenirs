@@ -30,7 +30,8 @@ body.drop::after{content:"Drop the screenshot";position:fixed;inset:12px;display
 main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:32px;padding-block:28px 56px;align-items:start}
 nav{position:sticky;top:16px}
 #heroes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
-.every{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:8px;background:var(--panel);text-decoration:none;font-weight:700}
+.views{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.every{display:flex;gap:6px;align-items:center;justify-content:center;min-height:44px;border-radius:8px;background:var(--panel);text-decoration:none;font-weight:700}
 .face{display:block;aspect-ratio:16/9;background:url(heroes.webp) var(--x) var(--y)/800% auto;border-radius:4px}
 #heroes a{position:relative;border-radius:6px;overflow:hidden}
 #heroes .face{border-radius:6px}
