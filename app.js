@@ -20,10 +20,20 @@
   const face = h => `<span class="face" style="${at(h.i, 8, Math.ceil(heroes.length / 8))}"></span>`;
   const faces = (label, list) => list.length ? `${label}<div>${list.map(id => `<a href="#${id}" title="${esc(hero[id].name)}" aria-label="${esc(hero[id].name)}">${face(hero[id])}</a>`).join('')}</div>` : '';
 
-  const card = (s, showFrom) => `<li class="card"><span class="icon" style="${at(s.i, COLS, Math.ceil(ids.length / COLS))}"></span>
+  const icon = s => at(s.i, COLS, Math.ceil(ids.length / COLS));
+  const card = (s, showFrom) => `<li class="card"><span class="icon" style="${icon(s)}"></span>
     <label>${esc(s.name)}<input type="checkbox" id="got-${s.id}" value="${s.id}" aria-label="Collected ${esc(s.name)}"${got.has(s.id) ? ' checked' : ''}></label>
-    <div>${s.text.map(t => `<p>${esc(t)}</p>`).join('')}${s.notWith ? `<p class="note">Never offered while ${esc(hero[s.notWith].name)} is in the party.</p>` : ''}</div>
+    <div>${s.text.map(t => `<p>${esc(t)}</p>`).join('')}${s.notWith ? `<p class="note">Never offered while ${esc(hero[s.notWith].name)} is in the party.</p>` : ''}${s.noDoorPrize ? '<p class="note">Never appears as a Door Prize.</p>' : ''}</div>
     ${!showFrom ? '' : `<div class="from">${only(s) ? `<a class="sole" href="#${s.main[0]}">${face(hero[s.main[0]])}Only ${esc(hero[s.main[0]].name)}</a>` : s.main.length + s.extra.length === heroes.length ? 'Every hero' : faces('Main pool', s.main) + faces('Secondary pool', s.extra)}</div>`}</li>`;
+
+  // A Door Prize is one draw from each of these, all equally likely inside a group.
+  const prize = h => {
+    const slot = (title, list) => (list = list.map(id => item[id]).filter(s => !s.noDoorPrize), `<li><h3>${esc(title)}</h3><p><b>1 in ${list.length}</b> chance for each</p>
+      <div>${list.map(s => `<span class="icon${got.has(s.id) ? ' have' : ''}" id="in-${s.id}" title="${esc(s.name)}" style="${icon(s)}"></span>`).join('')}</div></li>`);
+    return `<div class="prize"><h2>Door Prize</h2><p>Crumpy offers three souvenirs, one from each group. The ones you have are faded.</p>
+      <ol>${slot('Only ' + h.name, h.main.filter(id => only(item[id])))}${slot('Main pool', h.main.filter(id => !only(item[id])))}${slot('Secondary pool', h.extra)}</ol>
+      <p>These are the chances at your first Door Prize. Souvenirs you hold or were already offered drop out, so the others get likelier during the run.</p></div>`;
+  };
 
   function render() {
     const h = hero[location.hash.slice(1)], q = $('find').value.trim().toLowerCase();
@@ -33,10 +43,10 @@
     const html = h
       ? group('Only ' + h.name, 'No other hero can get these.', h.main.map(id => item[id]).filter(only)) +
         group('Main pool', 'Shared with other heroes.', h.main.map(id => item[id]).filter(s => !only(s)), true) +
-        group('Secondary pool', 'Shared too. Every offer mixes some from the main pool and some from here.', h.extra.map(id => item[id]), true)
+        group('Secondary pool', 'Also shared with other heroes.', h.extra.map(id => item[id]), true)
       : (shared ? '' : group('One hero only', 'You need that exact hero for each of these.', mostLeft().flatMap(h => h.main.map(id => item[id]).filter(only)), true)) +
         group('Shared', 'Any of the heroes shown can get these.', souvenirs.filter(s => !only(s)), true);
-    $('list').innerHTML = (h ? `<div class="who">${face(h)}<h2>${esc(h.name)}</h2></div>` : '') +
+    $('list').innerHTML = (h ? `<div class="who">${face(h)}<h2>${esc(h.name)}</h2></div>${prize(h)}` : '') +
       (html || `<div class="empty"><p>${q ? 'Nothing here matches that search.' : 'You have collected everything here.'}</p><button type="button" id="reset">Show everything</button></div>`);
     document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#' + (h ? h.id : shared ? 'shared' : 'all') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   }
@@ -83,7 +93,7 @@
   const block = {};
   blocked.forEach(([h, s]) => (block[s] ??= []).push(h));
   $('rules').innerHTML = [
-    'One Door Prize option is always a souvenir only your hero can get.',
+    'A Door Prize is always three souvenirs: one only your hero can get, one from their main pool and one from their secondary pool.',
     `${souvenirs.filter(s => s.noDoorPrize).map(s => esc(s.name)).join(' and ')} never appear as a Door Prize.`,
     'The achievement counts a souvenir only if you beat the first boss in that run.',
     'Some souvenirs copy a playable hero and are never offered to anyone while that hero is in the party: ' + souvenirs.filter(s => s.notWith).map(s => `${esc(s.name)} (${esc(hero[s.notWith].name)})`).join(', ') + '.',
@@ -92,7 +102,7 @@
   ].map(t => `<li>${t}</li>`).join('');
   $('source').textContent = `Taken from the game files of ${new Date(DATA.date + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} (client ${DATA.build}). Numbers are base values, before augments. Your progress is kept in this browser. Fan-made, not affiliated with Valve; Dota 2 names, text and art belong to Valve.`;
 
-  $('list').addEventListener('change', e => { e.target.checked ? got.add(e.target.value) : got.delete(e.target.value); save(); progress(); });
+  $('list').addEventListener('change', e => { e.target.checked ? got.add(e.target.value) : got.delete(e.target.value); $('in-' + e.target.value)?.classList.toggle('have', e.target.checked); save(); progress(); });
   $('list').addEventListener('click', e => { if (e.target.id === 'reset') { $('find').value = ''; $('hide').checked = false; render(); } });
   $('find').addEventListener('input', render);
   $('hide').addEventListener('change', render);
