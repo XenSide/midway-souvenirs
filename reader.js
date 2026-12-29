@@ -83,28 +83,38 @@ function readScreenshot(shot, sheet, ids, tile, cols) {
     down[x] += p / h; across[y] += p / w;
   }
   if (w < 150) return null;
-  const col = fitAxis(down, w * PITCH * 0.95, w / 11.5), row = fitAxis(across, col.pitch * 0.985, col.pitch * 1.015);
+  // Cells are square, so the rows take the columns' pitch: fitted alone they came out 0.5% off, 5 px by the last row
+  const col = fitAxis(down, w * PITCH * 0.95, w / 11.5), row = fitAxis(across, col.pitch, col.pitch);
 
   const icons = Array.from({ length: count }, (_, i) => sample(sheet, (i % cols + 0.5) * tile, (Math.floor(i / cols) + 0.5) * tile, tile));
-  const unit = col.pitch / 52, spotsAt = [];
-  for (let gy = row.start - row.pitch; gy < h; gy += row.pitch) for (let gx = col.start - col.pitch; gx < w; gx += col.pitch) {
-    const cx = x0 + gx + col.pitch / 2, cy = y0 + gy + row.pitch / 2;
-    if (cx > x0 && cy > y0 && cx < x1 && cy < y1) spotsAt.push([cx, cy]);
-  }
+  // Cell centres, counted from the middle of the grid, where an error in the pitch moves them least
+  const midX = x0 + col.start + (Math.floor(w / col.pitch / 2) + 0.5) * col.pitch, midY = y0 + row.start + (Math.floor(h / col.pitch / 2) + 0.5) * col.pitch;
+  const grid = pitch => {
+    const spots = [];
+    for (let y = midY - Math.ceil((midY - y0) / pitch - 1) * pitch; y < y1; y += pitch) for (let x = midX - Math.ceil((midX - x0) / pitch - 1) * pitch; x < x1; x += pitch) spots.push([x, y]);
+    return spots;
+  };
   const scoresOf = s => icons.map(({ grey }) => { let dot = 0; for (let k = 0; k < grey.length; k++) dot += s.grey[k] * grey[k]; return dot; });
 
-  // The gaps give the pitch but only roughly the centre, so tune offset and icon size on a few cells first
-  const probe = spotsAt.filter(([x, y]) => !isPanel(shot.data, (Math.round(y) * shot.width + Math.round(x)) * 4)).slice(0, 10);
-  const rate = (dx, dy, size) => probe.reduce((sum, [x, y]) => sum + Math.max(...scoresOf(sample(shot, x + dx * unit, y + dy * unit, size * unit))), 0);
-  let fit = { score: -1, dx: 0, dy: 0, size: 35 };
-  const tryFit = (dx, dy, size) => { const score = rate(dx, dy, size); if (score > fit.score) fit = { score, dx, dy, size }; };
+  // The gaps give the pitch and centre only roughly, so tune offset and icon size on the middle cells, then the pitch on
+  // cells from the whole grid
+  const filled = pitch => grid(pitch).filter(([x, y]) => !isPanel(shot.data, (Math.round(y) * shot.width + Math.round(x)) * 4));
+  const rate = (spots, dx, dy, size, unit) => spots.reduce((sum, [x, y]) => sum + Math.max(...scoresOf(sample(shot, x + dx * unit, y + dy * unit, size * unit))), 0);
+  const far = ([x, y]) => Math.hypot(x - midX, y - midY), probe = filled(col.pitch).sort((a, b) => far(a) - far(b)).slice(0, 10);
+  let fit = { score: -1, dx: 0, dy: 0, size: 35 }, pitch = col.pitch;
+  const tryFit = (dx, dy, size) => { const score = rate(probe, dx, dy, size, col.pitch / 52); if (score > fit.score) fit = { score, dx, dy, size }; };
   for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) tryFit(dx, dy, 35);
   for (let size = 31; size <= 39; size++) tryFit(fit.dx, fit.dy, size);
   const { dx: fx, dy: fy, size: fs } = fit;
   for (const dx of [-0.5, 0, 0.5]) for (const dy of [-0.5, 0, 0.5]) tryFit(fx + dx, fy + dy, fs);
+  for (let k = -6, top = -1; k <= 6; k++) {
+    const p = col.pitch * (1 + k / 400), spots = filled(p).filter((_, i) => i % 9 === 0), score = rate(spots, fit.dx, fit.dy, fit.size, p / 52) / spots.length;
+    if (score > top) { top = score; pitch = p; }
+  }
+  const unit = pitch / 52;
 
   const cells = [];
-  for (const [cx, cy] of spotsAt) {
+  for (const [cx, cy] of grid(pitch)) {
     const x = cx + fit.dx * unit, y = cy + fit.dy * unit, size = fit.size * unit;
     // look at the ring, not the icon: a dim icon can be the same dark grey as the background
     let ring = 0;
