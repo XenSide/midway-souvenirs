@@ -26,7 +26,7 @@ function tooltip(got, scale, cols, margin) {
     const cx = Math.floor((u - 12) / 52), cy = Math.floor((v - 8) / 52), id = order[cy * cols + cx];
     if (cx < 0 || cx >= cols || cy < 0 || !id) continue;
     const dx = u - 12 - cx * 52 - 26, dy = v - 8 - cy * 52 - 26, r = Math.hypot(dx, dy);
-    if (r > 24) continue;
+    if (r > 21.5 || (r > 18 && r < 19.5)) continue; // wide gaps and a dark line in the frame, like the game: many wrong pitches nearly fit
     if (r > 16) { put(x, y, [50, 44, 40]); continue; }
     const n = ids.indexOf(id), at = ((Math.floor(n / COLS) * T + Math.floor((dy + 18) / 36 * T)) * sheet.width + n % COLS * T + Math.floor((dx + 18) / 36 * T)) * 4;
     const rgb = [...sheet.data.subarray(at, at + 3)], grey = 0.4 * (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]);
@@ -35,9 +35,10 @@ function tooltip(got, scale, cols, margin) {
   return s;
 }
 
-for (const [share, scale, cols, margin] of [[0.6, 1, 13, 0], [0.6, 1.333, 12, 40], [0, 1, 12, 10], [1, 2, 13, 10], [0.05, 0.7, 12, 0]]) {
+for (const [share, scale, cols, margin] of [[0.6, 1, 13, 0], [0.6, 1.333, 12, 40], [0, 1, 12, 10], [1, 2, 13, 10], [0.05, 0.7, 12, 0], [0.05, 1.2, 13, 0], [0.67, 1.2, 13, 15]]) {
   const got = new Set(ids.filter(() => rnd() < share)), r = readScreenshot(tooltip(got, scale, cols, margin), sheet, ids, T, COLS);
   assert.equal(r.found, ids.length, `icons found at scale ${scale} cols ${cols}`);
+  assert(r.match > 0.9, `match ${r.match} at scale ${scale} cols ${cols}`);
   assert.deepEqual(new Set(r.got), got, `share ${share} scale ${scale} cols ${cols}`);
 }
 const cut = tooltip(new Set(), 1, 12, 0);
