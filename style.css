@@ -25,6 +25,11 @@ header{background:#4a0f1d}
 .pick input{position:absolute;opacity:0;width:1px;height:1px}
 #status{margin-top:10px;font-size:15px;color:var(--soft)}
 #status.good{color:var(--teal)}#status.bad{color:#ffb3a6}
+#added{grid-column:1/-1}
+#added ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:18px 16px}
+#added ul:not(:empty){margin-top:16px}
+#added li{display:flex;align-items:center;gap:14px;padding-left:4px;font-weight:700;line-height:1.2}
+#added .icon{flex:none;width:40px;height:40px;box-shadow:0 0 0 2px #120408,0 0 0 4px var(--teal)}
 body.drop::after{content:"Drop the screenshot";position:fixed;inset:12px;display:grid;place-items:center;border:4px dashed var(--teal);border-radius:20px;background:#260a12e6;font:32px Rye,serif;z-index:9}
 
 main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:32px;padding-block:28px 56px;align-items:start}

@@ -9,9 +9,9 @@
   const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const names = list => list.map(id => hero[id].name).join(', ').replace(/, ([^,]*)$/, ' and $1');
 
-  let got = new Set();
-  try { got = new Set(JSON.parse(localStorage.getItem(KEY) || '[]').filter(id => item[id])); } catch {}
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...got])); } catch {} };
+  let got = new Set(), first = true, added = null; // first = no earlier state to compare a screenshot with
+  try { const saved = localStorage.getItem(KEY); if (saved) { got = new Set(JSON.parse(saved).filter(id => item[id])); first = false; } } catch {}
+  const save = () => { first = false; try { localStorage.setItem(KEY, JSON.stringify([...got])); } catch {} };
 
   const left = h => h.main.filter(id => only(item[id]) && !got.has(id)).length;
   const mostLeft = () => [...heroes].sort((a, b) => left(b) - left(a)); // ties stay alphabetical
@@ -65,6 +65,14 @@
     }
   }
 
+  function showAdded() {
+    $('added').hidden = !added;
+    if (!added) return;
+    const list = added.filter(id => got.has(id)); // unticking a misread one takes it off
+    $('added-title').textContent = list.length ? `${list.length} added since last time` : 'Nothing new since last time';
+    $('added').lastElementChild.innerHTML = list.map(id => `<li><span class="icon" style="${icon(item[id])}"></span>${esc(item[id].name)}</li>`).join('');
+  }
+
   const say = (text, kind = '') => { $('status').textContent = text; $('status').className = kind; };
   const pixels = source => {
     const c = Object.assign(document.createElement('canvas'), { width: source.width, height: source.height }), g = c.getContext('2d', { willReadFrequently: true });
@@ -81,8 +89,9 @@
       if (!r || r.found < 20) return say('I could not find the souvenir tooltip in that image. It needs the grid of round icons under “Collect every souvenir”.', 'bad');
       if (!r.got) return say(`I found ${r.found} icons but the tooltip has ${ids.length}. Take the screenshot again with the whole grid visible. Nothing was changed.`, 'bad');
       if (r.match < 0.75) return say('The icons are too blurry or recoloured to read safely. Try a sharper screenshot, with HDR off. Nothing was changed.', 'bad');
+      added = first ? null : r.got.filter(id => !got.has(id));
       got = new Set(r.got);
-      save(); progress(); render();
+      save(); progress(); render(); showAdded();
       say(`Read ${r.got.length} collected and ${ids.length - r.got.length} missing. If the game's own counter differs, fix the odd one with its checkbox.`, 'good');
     } catch { say('That file could not be opened as an image.', 'bad'); }
   }
@@ -102,7 +111,7 @@
   ].map(t => `<li>${t}</li>`).join('');
   $('source').textContent = `Taken from the game files of ${new Date(DATA.date + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} (client ${DATA.build}). Numbers are base values, before augments. Your progress is kept in this browser. Fan-made, not affiliated with Valve; Dota 2 names, text and art belong to Valve.`;
 
-  $('list').addEventListener('change', e => { e.target.checked ? got.add(e.target.value) : got.delete(e.target.value); $('in-' + e.target.value)?.classList.toggle('have', e.target.checked); save(); progress(); });
+  $('list').addEventListener('change', e => { e.target.checked ? got.add(e.target.value) : got.delete(e.target.value); $('in-' + e.target.value)?.classList.toggle('have', e.target.checked); save(); progress(); showAdded(); });
   $('list').addEventListener('click', e => { if (e.target.id === 'reset') { $('find').value = ''; $('hide').checked = false; render(); } });
   $('find').addEventListener('input', render);
   $('hide').addEventListener('change', render);

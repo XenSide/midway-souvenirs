@@ -2,7 +2,7 @@
 
 Every souvenir in Dota 2's Midway of Madness and which heroes can get it: https://xenside.github.io/midway-souvenirs/
 
-Paste a screenshot of the "Collect every souvenir" achievement tooltip and the page ticks off what you already have. The image is read in the browser and never uploaded.
+Paste a screenshot of the "Collect every souvenir" achievement tooltip and the page ticks off what you already have. From the second screenshot on, it also shows what was added since last time. The image is read in the browser and never uploaded.
 
 ## Updating after a patch
 
