@@ -85,7 +85,7 @@
     try {
       const shot = await createImageBitmap(file);
       if (!sheet) { const img = new Image(); img.src = 'souvenirs.webp'; await img.decode(); sheet = pixels(img); }
-      const r = readScreenshot(pixels(shot), sheet, ids, TILE, COLS);
+      const r = readScreenshot(pixels(shot), sheet, ids, souvenirs.map(s => s.name), TILE, COLS);
       if (!r || r.found < 20) return say('I could not find the souvenir tooltip in that image. It needs the grid of round icons under “Collect every souvenir”.', 'bad');
       if (!r.got) return say(`I found ${r.found} icons but the tooltip has ${ids.length}. Take the screenshot again with the whole grid visible. Nothing was changed.`, 'bad');
       if (r.match < 0.75) return say('The icons are too blurry or recoloured to read safely. Try a sharper screenshot, with HDR off. Nothing was changed.', 'bad');

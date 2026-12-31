@@ -72,8 +72,8 @@ function sample({ data, width, height }, cx, cy, size) {
   return { grey, mean, chroma: chroma / spots.length };
 }
 
-/** `ids` are in sheet order. Returns null without a tooltip, {found} when icons are cut off, else {found, got: ids, match: 0..1} */
-function readScreenshot(shot, sheet, ids, tile, cols) {
+/** `ids` and `names` are in sheet order. Returns null without a tooltip, {found} when icons are cut off, else {found, got: ids, match: 0..1} */
+function readScreenshot(shot, sheet, ids, names, tile, cols) {
   const count = ids.length;
   const box = findPanel(shot);
   if (!box) return null;
@@ -134,28 +134,32 @@ function readScreenshot(shot, sheet, ids, tile, cols) {
   }
   if (cells.length !== count) return { found: cells.length };
 
-  // The game lists collected icons first, then missing ones, each run sorted by id. So take the split that agrees with
-  // most cells, then walk the icons in id order, sending each to the next free cell of either run for the best total.
+  // The game lists collected icons first, then missing ones, each run sorted by name (by id
+  // until the end of December 2026, so try both and keep the better). So take the split that agrees with
+  // most cells, then walk the icons in that order, sending each to the next free cell of either run for the best total.
   // That is what tells look-alike icons apart.
   let split = 0;
   for (let n = 0, agree = cells.filter(c => !c.got).length, best = agree; n < count; n++) {
     agree += cells[n].got ? 1 : -1;
     if (agree > best) { best = agree; split = n + 1; }
   }
-  const order = ids.map((id, i) => [id.toUpperCase(), i]).sort((a, b) => a[0] < b[0] ? -1 : 1).map(x => x[1]);
-  const took = [];
-  let totals = new Float64Array(split + 1).fill(-Infinity);
-  totals[0] = 0;
-  order.forEach((icon, j) => {
-    const next = new Float64Array(split + 1).fill(-Infinity), pick = new Uint8Array(split + 1);
-    for (let a = Math.max(0, j + 1 - (count - split)); a <= Math.min(split, j + 1); a++) {
-      const asGot = a ? totals[a - 1] + cells[a - 1].scores[icon] : -Infinity;
-      const asMissing = j - a >= 0 ? totals[a] + cells[split + j - a].scores[icon] : -Infinity;
-      pick[a] = asGot > asMissing; next[a] = Math.max(asGot, asMissing);
-    }
-    took.push(pick); totals = next;
-  });
-  const got = [];
-  for (let j = count - 1, a = split; j >= 0; j--) if (took[j][a]) { got.push(ids[order[j]]); a--; }
-  return { found: count, got: got.reverse(), match: totals[split] / count };
+  const inOrderOf = keys => {
+    const order = keys.map((key, i) => [key.toUpperCase(), i]).sort((a, b) => a[0] < b[0] ? -1 : 1).map(x => x[1]), took = [];
+    let totals = new Float64Array(split + 1).fill(-Infinity);
+    totals[0] = 0;
+    order.forEach((icon, j) => {
+      const next = new Float64Array(split + 1).fill(-Infinity), pick = new Uint8Array(split + 1);
+      for (let a = Math.max(0, j + 1 - (count - split)); a <= Math.min(split, j + 1); a++) {
+        const asGot = a ? totals[a - 1] + cells[a - 1].scores[icon] : -Infinity;
+        const asMissing = j - a >= 0 ? totals[a] + cells[split + j - a].scores[icon] : -Infinity;
+        pick[a] = asGot > asMissing; next[a] = Math.max(asGot, asMissing);
+      }
+      took.push(pick); totals = next;
+    });
+    const got = [];
+    for (let j = count - 1, a = split; j >= 0; j--) if (took[j][a]) { got.push(ids[order[j]]); a--; }
+    return { found: count, got: got.reverse(), match: totals[split] / count };
+  };
+  const byName = inOrderOf(names), byId = inOrderOf(ids);
+  return byName.match > byId.match ? byName : byId;
 }
