@@ -6,7 +6,7 @@ const { readScreenshot, DATA } = new Function(load('reader.js') + load('data.js'
 
 let seed = 7;
 const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-const ids = DATA.souvenirs.map(s => s.id), T = 48, COLS = 16;
+const ids = DATA.souvenirs.map(s => s.id), names = DATA.souvenirs.map(s => s.name), T = 48, COLS = 16;
 const blank = (width, height, rgb) => ({ width, height, data: Uint8ClampedArray.from({ length: width * height * 4 }, (_, i) => i % 4 === 3 ? 255 : rgb[i % 4]) });
 const sheet = blank(COLS * T, Math.ceil(ids.length / COLS) * T, [0, 0, 0]);
 ids.forEach((_, n) => {
@@ -15,10 +15,10 @@ ids.forEach((_, n) => {
     rgb.forEach((v, c) => sheet.data[((Math.floor(n / COLS) * T + y) * sheet.width + n % COLS * T + x) * 4 + c] = v);
 });
 
-function tooltip(got, scale, cols, margin) {
+function tooltip(got, scale, cols, margin, keys = names) {
   const s = blank(Math.round((700 + margin * 2) * scale), Math.round((Math.ceil(ids.length / cols) * 52 + 16 + margin * 2) * scale), [90, 20, 60]);
   const put = (x, y, rgb) => rgb.forEach((v, c) => s.data[(y * s.width + x) * 4 + c] = v);
-  const sorted = [...ids].sort((a, b) => a.toUpperCase() < b.toUpperCase() ? -1 : 1), order = [...sorted.filter(i => got.has(i)), ...sorted.filter(i => !got.has(i))];
+  const key = id => keys[ids.indexOf(id)].toUpperCase(), sorted = [...ids].sort((a, b) => key(a) < key(b) ? -1 : 1), order = [...sorted.filter(i => got.has(i)), ...sorted.filter(i => !got.has(i))];
   for (let y = 0; y < s.height; y++) for (let x = 0; x < s.width; x++) {
     const u = x / scale - margin, v = y / scale - margin;
     if (u < 0 || v < 0 || u >= 700 || v >= s.height / scale - margin * 2) continue;
@@ -35,14 +35,14 @@ function tooltip(got, scale, cols, margin) {
   return s;
 }
 
-for (const [share, scale, cols, margin] of [[0.6, 1, 13, 0], [0.6, 1.333, 12, 40], [0, 1, 12, 10], [1, 2, 13, 10], [0.05, 0.7, 12, 0], [0.05, 1.2, 13, 0], [0.67, 1.2, 13, 15]]) {
-  const got = new Set(ids.filter(() => rnd() < share)), r = readScreenshot(tooltip(got, scale, cols, margin), sheet, ids, T, COLS);
+for (const keys of [names, ids]) for (const [share, scale, cols, margin] of [[0.6, 1, 13, 0], [0.6, 1.333, 12, 40], [0, 1, 12, 10], [1, 2, 13, 10], [0.05, 0.7, 12, 0], [0.05, 1.2, 13, 0], [0.67, 1.2, 13, 15]]) {
+  const got = new Set(ids.filter(() => rnd() < share)), r = readScreenshot(tooltip(got, scale, cols, margin, keys), sheet, ids, names, T, COLS);
   assert.equal(r.found, ids.length, `icons found at scale ${scale} cols ${cols}`);
   assert(r.match > 0.9, `match ${r.match} at scale ${scale} cols ${cols}`);
   assert.deepEqual(new Set(r.got), got, `share ${share} scale ${scale} cols ${cols}`);
 }
 const cut = tooltip(new Set(), 1, 12, 0);
 cut.height = 400;
-assert(!readScreenshot(cut, sheet, ids, T, COLS).got, 'a cut-off tooltip must be refused');
-assert.equal(readScreenshot(blank(300, 300, [200, 200, 200]), sheet, ids, T, COLS), null);
+assert(!readScreenshot(cut, sheet, ids, names, T, COLS).got, 'a cut-off tooltip must be refused');
+assert.equal(readScreenshot(blank(300, 300, [200, 200, 200]), sheet, ids, names, T, COLS), null);
 console.log('reader ok');
