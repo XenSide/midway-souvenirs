@@ -22,7 +22,7 @@
 
   const icon = s => at(s.i, COLS, Math.ceil(ids.length / COLS));
   const card = (s, showFrom) => `<li class="card"><span class="icon" style="${icon(s)}"></span>
-    <label>${esc(s.name)}<input type="checkbox" id="got-${s.id}" value="${s.id}" aria-label="Collected ${esc(s.name)}"${got.has(s.id) ? ' checked' : ''}></label>
+    <label><span>${esc(s.name)}</span><span class="price">${s.price} gold</span><input type="checkbox" id="got-${s.id}" value="${s.id}" aria-label="Collected ${esc(s.name)}"${got.has(s.id) ? ' checked' : ''}></label>
     <div>${s.text.map(t => `<p>${esc(t)}</p>`).join('')}${s.notWith ? `<p class="note">Never offered while ${esc(hero[s.notWith].name)} is in the party.</p>` : ''}${s.noDoorPrize ? '<p class="note">Never appears as a Door Prize.</p>' : ''}</div>
     ${!showFrom ? '' : `<div class="from">${only(s) ? `<a class="sole" href="#${s.main[0]}">${face(hero[s.main[0]])}Only ${esc(hero[s.main[0]].name)}</a>` : s.main.length + s.extra.length === heroes.length ? 'Every hero' : faces('Main pool', s.main) + faces('Secondary pool', s.extra)}</div>`}</li>`;
 
@@ -104,6 +104,7 @@
   $('rules').innerHTML = [
     'A Door Prize is always three souvenirs: one only your hero can get, one from their main pool and one from their secondary pool.',
     `${souvenirs.filter(s => s.noDoorPrize).map(s => esc(s.name)).join(' and ')} never appear as a Door Prize.`,
+    `The price on each souvenir is for the shop's Limited Time Offer, at ${DATA.discount}% off on every difficulty. Bigger Discounts and Hexed Bargain lower it further. From Jester up, Eldritch modifiers can raise it.`,
     'The achievement counts a souvenir only if you beat the first boss in that run.',
     'Some souvenirs copy a playable hero and are never offered to anyone while that hero is in the party: ' + souvenirs.filter(s => s.notWith).map(s => `${esc(s.name)} (${esc(hero[s.notWith].name)})`).join(', ') + '.',
     ...Object.entries(block).map(([s, list]) => `${esc(item[s].name)} is listed for ${esc(names(list))} in the files, but the game skips it because of their attack type. They are left out here.`),

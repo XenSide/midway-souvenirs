@@ -84,7 +84,7 @@ def data_block(b):
 
 
 def kv3(b):
-    """Binary KV3 v5, LZ4. shortcut: only the value types the item pool uses, any other raises."""
+    """Binary KV3 v5, LZ4. shortcut: only the value types the item pool and mode settings use, any other raises."""
     o, size = data_block(b)
     d = b[o:o + size]
     u = lambda at: struct.unpack_from("<I", d, at)[0]
@@ -96,13 +96,17 @@ def kv3(b):
     strings = a.split(b"\0")[:struct.unpack_from("<i", a, aux4)[0]]
     ints_at = up(u(108) * 4 + u(88), 4)
     types_at = ints_at + u(96) * 4
+    doubles_at = up(types_at, 8)
     if u(100):
-        types_at = up(types_at, 8) + u(100) * 8
+        types_at = doubles_at + u(100) * 8
     lens = iter(struct.unpack_from(f"<{u(108)}i", m))
     small = iter(m[u(108) * 4:])
     ints = iter(struct.unpack_from(f"<{u(96)}i", m, ints_at))
+    doubles = iter(struct.unpack_from(f"<{u(100)}d", m, doubles_at) if u(100) else ())
     types = iter(m[types_at:])
-    aux = iter(struct.unpack_from(f"<{u(32) - 1}i", a, aux4 + 4))
+    main = small, ints, doubles
+    aux = (iter(a[sum(len(s) + 1 for s in strings):]), iter(struct.unpack_from(f"<{u(32) - 1}i", a, aux4 + 4)),
+           iter(struct.unpack_from(f"<{u(36)}d", a, up(aux4 + u(32) * 4, 8)) if u(36) else ()))
     string = lambda n: "" if n < 0 else strings[n].decode()
 
     def kind():
@@ -112,9 +116,20 @@ def kv3(b):
             t &= 0x3F
         return t
 
-    def value(t, ints=ints):
+    def value(t, source=main):
+        small, ints, doubles = source
         if t in (13, 14):
             return t == 13
+        if t in (15, 16, 17, 18):
+            return (t + 1) % 2
+        if t == 5:
+            return next(doubles)
+        if t == 11:
+            return next(ints)
+        if t == 19:
+            return struct.unpack("<f", struct.pack("<i", next(ints)))[0]
+        if t in (2, 23):
+            return next(small)
         if t == 6:
             return string(next(ints))
         if t == 9:
@@ -123,7 +138,7 @@ def kv3(b):
             return [value(kind()) for _ in range(next(ints))]
         if t in (10, 24, 25):
             n, item = next(ints) if t == 10 else next(small), kind()
-            return [value(item, aux if t == 25 else ints) for _ in range(n)]
+            return [value(item, aux if t == 25 else source) for _ in range(n)]
         raise ValueError(f"KV3 type {t}")
 
     return value(kind())
@@ -180,6 +195,8 @@ hero_names = dict(re.findall(r'"(npc_dota_hero_\w+):n"\s+"([^"]+)"', pak.read("r
 pool = {k: v for k, v in kv3(pak.read("scripts/dark_carnival_game_mode_item_pool.vdata_c")).items() if isinstance(v, dict)}
 defs = keyvalues(ADDON / "scripts/npc/npc_items_relics.txt")
 live = {k: v for k, v in defs.items() if v.get("RelicDisabled") != "1"}
+# A souvenir is only sold as a Limited Time Offer. server.dll takes the same percentage off on every difficulty.
+discount = kv3(pak.read("scripts/dark_carnival_game_mode.vdata_c"))["dark_carnival_act2"]["m_flLimitedTimeOfferPriceDiscount"]
 playable = set(re.findall(r'"(npc_dota_hero_\w+)"\s+"1"', (ADDON / "scripts/npc/herolist.txt").read_text("utf-8-sig")))
 assert {h["m_sHeroName"] for h in pool.values()} == playable, "hero list and item pool disagree"
 
@@ -220,7 +237,8 @@ by_unit = {h["m_sHeroName"]: k for k, h in pool.items()}
 souvenirs, icons = [], []
 for s in ids:
     d = live[PRE + s]
-    item = {"id": s, "name": strings[f"dota_tooltip_ability_{PRE}{s}"], "text": describe(PRE + s, d)}
+    item = {"id": s, "name": strings[f"dota_tooltip_ability_{PRE}{s}"], "text": describe(PRE + s, d),
+            "price": round(int(d["ItemCost"]) * (100 - discount) / 100)}
     if d.get("RelicHero") in by_unit:
         item["notWith"] = by_unit[d["RelicHero"]]
     if d.get("RelicExcludeFromDoorPrize") == "1":
@@ -234,6 +252,7 @@ version = dict(line.split("=", 1) for line in (GAME / "dota/steam.inf").read_tex
 data = {
     "date": datetime.strptime(" ".join(version["VersionDate"].split()), "%b %d %Y").strftime("%Y-%m-%d"),
     "build": version["ClientVersion"].strip(),
+    "discount": discount,
     "disabled": [strings[f"dota_tooltip_ability_{k}"] for k in defs if k not in live],
     "blocked": blocked, "heroes": heroes, "souvenirs": souvenirs,
 }
