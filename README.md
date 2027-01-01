@@ -11,6 +11,6 @@ python extract.py "C:/Program Files (x86)/Steam/steamapps/common/dota 2 beta"
 node test.mjs
 ```
 
-`extract.py` needs Python 3.12 and Pillow. It rewrites `data.js`, `souvenirs.webp` and `heroes.webp` from the installed game.
+`extract.py` needs Python 3.12 and Pillow. It rewrites `data.js`, `souvenirs.webp`, `heroes.webp` and `gold.webp` from the installed game.
 
 Fan-made, not affiliated with Valve. Dota 2 names, text and art belong to Valve.

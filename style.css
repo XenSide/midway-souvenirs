@@ -74,6 +74,7 @@ li.card{background:var(--panel);border-radius:12px;padding:14px;display:grid;gri
 .card label{display:flex;justify-content:space-between;gap:10px;font-weight:700;font-size:19px;line-height:1.2;cursor:pointer;min-height:28px}
 .card label span{align-self:baseline}
 .card .price{flex:none;margin-left:auto;font-size:15px;color:#ffcf8f}
+.price img{vertical-align:middle;margin-right:5px}
 .card label input{flex:none;margin-top:1px}
 .card p+p{margin-top:8px}
 .card:has(input:checked){background:#2d0e16}

@@ -1,4 +1,4 @@
-"""Rebuild data.js, souvenirs.webp and heroes.webp from an installed copy of Dota 2.
+"""Rebuild data.js, souvenirs.webp, heroes.webp and gold.webp from an installed copy of Dota 2.
 
     python extract.py "C:/Program Files (x86)/Steam/steamapps/common/dota 2 beta"
 
@@ -259,4 +259,7 @@ data = {
 (HERE / "data.js").write_text("const DATA = " + json.dumps(data, ensure_ascii=False, indent=1) + ";\n", "utf-8", newline="\n")
 sheet(icons, 96, 96, 16, "souvenirs.webp")
 sheet([texture(pak.read(f"panorama/images/heroes/npc_dota_hero_{h['id']}_png.vtex_c")) for h in heroes], 128, 72, 8, "heroes.webp")
+gold = texture(pak.read("panorama/images/hud/icon_gold_psd.vtex_c"))
+gold = gold.crop(gold.getchannel("A").point(lambda a: a > 8 and 255).getbbox())  # only the coins, so the page can centre them
+gold.resize((60, 39), Image.LANCZOS).save(HERE / "gold.webp", lossless=True)
 print(len(souvenirs), "souvenirs,", sum(c == 1 for c in count.values()), "exclusive,", len(heroes), "heroes, blocked:", blocked)

@@ -22,7 +22,7 @@
 
   const icon = s => at(s.i, COLS, Math.ceil(ids.length / COLS));
   const card = (s, showFrom) => `<li class="card"><span class="icon" style="${icon(s)}"></span>
-    <label><span>${esc(s.name)}</span><span class="price">${s.price} gold</span><input type="checkbox" id="got-${s.id}" value="${s.id}" aria-label="Collected ${esc(s.name)}"${got.has(s.id) ? ' checked' : ''}></label>
+    <label><span>${esc(s.name)}</span><span class="price"><img src="gold.webp" alt="Gold" width="20" height="13">${s.price}</span><input type="checkbox" id="got-${s.id}" value="${s.id}" aria-label="Collected ${esc(s.name)}"${got.has(s.id) ? ' checked' : ''}></label>
     <div>${s.text.map(t => `<p>${esc(t)}</p>`).join('')}${s.notWith ? `<p class="note">Never offered while ${esc(hero[s.notWith].name)} is in the party.</p>` : ''}${s.noDoorPrize ? '<p class="note">Never appears as a Door Prize.</p>' : ''}</div>
     ${!showFrom ? '' : `<div class="from">${only(s) ? `<a class="sole" href="#${s.main[0]}">${face(hero[s.main[0]])}Only ${esc(hero[s.main[0]].name)}</a>` : s.main.length + s.extra.length === heroes.length ? 'Every hero' : faces('Main pool', s.main) + faces('Secondary pool', s.extra)}</div>`}</li>`;
 
