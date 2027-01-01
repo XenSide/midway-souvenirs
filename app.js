@@ -11,6 +11,8 @@
 
   let got = new Set(), first = true, added = null; // first = no earlier state to compare a screenshot with
   try { const saved = localStorage.getItem(KEY); if (saved) { got = new Set(JSON.parse(saved).filter(id => item[id])); first = false; } } catch {}
+  try { $('hide').checked = localStorage.getItem('midway-hide') === '1'; } catch {}
+  const saveHide = () => { try { localStorage.setItem('midway-hide', $('hide').checked ? '1' : '0'); } catch {} };
   const save = () => { first = false; try { localStorage.setItem(KEY, JSON.stringify([...got])); } catch {} };
 
   const left = h => h.main.filter(id => only(item[id]) && !got.has(id)).length;
@@ -113,9 +115,9 @@
   $('source').textContent = `Taken from the game files of ${new Date(DATA.date + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} (client ${DATA.build}). Numbers are base values, before augments. Your progress is kept in this browser. Fan-made, not affiliated with Valve; Dota 2 names, text and art belong to Valve.`;
 
   $('list').addEventListener('change', e => { e.target.checked ? got.add(e.target.value) : got.delete(e.target.value); $('in-' + e.target.value)?.classList.toggle('have', e.target.checked); save(); progress(); showAdded(); });
-  $('list').addEventListener('click', e => { if (e.target.id === 'reset') { $('find').value = ''; $('hide').checked = false; render(); } });
+  $('list').addEventListener('click', e => { if (e.target.id === 'reset') { $('find').value = ''; $('hide').checked = false; saveHide(); render(); } });
   $('find').addEventListener('input', render);
-  $('hide').addEventListener('change', render);
+  $('hide').addEventListener('change', () => { saveHide(); render(); });
   addEventListener('hashchange', () => { render(); const top = $('list').closest('main').offsetTop; if (scrollY > top) scrollTo(0, top); });
   $('file').addEventListener('change', e => { if (e.target.files[0]) importShot(e.target.files[0]); e.target.value = ''; });
   const image = data => [...data.files].find(f => f.type.startsWith('image/'));
