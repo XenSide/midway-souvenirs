@@ -46,3 +46,4 @@ cut.height = 400;
 assert(!readScreenshot(cut, sheet, ids, names, T, COLS).got, 'a cut-off tooltip must be refused');
 assert.equal(readScreenshot(blank(300, 300, [200, 200, 200]), sheet, ids, names, T, COLS), null);
 console.log('reader ok');
+assert(DATA.souvenirs.every(s => Number.isInteger(s.price) && s.price > 0), 'every souvenir needs a price');
